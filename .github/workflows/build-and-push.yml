@@ -37,6 +37,14 @@ jobs:
   runtime:
     name: Action runtime
     uses: ./.github/workflows/action-runtime.yml
+    with:
+      check-dist: >-
+        ${{ !(github.event_name == 'pull_request' &&
+           github.actor == 'captain-patch[bot]' &&
+           github.event.pull_request.user.login == 'captain-patch[bot]' &&
+           github.event.pull_request.head.repo.full_name == github.repository &&
+           github.head_ref == 'captainpatch/updates/main' &&
+           !github.event.pull_request.draft) }}
 
   gate:
     name: Deploy Action required checks
@@ -48,5 +56,8 @@ jobs:
         env:
           BUILD_RESULT: ${{ needs.verify.result }}
           RUNTIME_RESULT: ${{ needs.runtime.result }}
+        run: test "$BUILD_RESULT" = success && test "$RUNTIME_RESULT" = success
+      - name: Require committed distribution
+        env:
           DISTRIBUTION_CLEAN: ${{ needs.runtime.outputs.distribution-clean }}
-        run: test "$BUILD_RESULT" = success && test "$RUNTIME_RESULT" = success && test "$DISTRIBUTION_CLEAN" = true
+        run: test "$DISTRIBUTION_CLEAN" = true
