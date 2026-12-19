@@ -94,11 +94,17 @@ synthetic credentials. It never calls a live deployment or Marketplace endpoint.
 Use Node 26 for the committed distribution: run `npm ci` and `npm run ci`, then
 commit both `dist/` and `release-marketplace/dist/` with the source/lockfile change.
 
-Dependabot checks npm packages and workflow Actions daily. Minor and patch
-updates can merge only after the strict required check passes. An isolated App
-job can commit the four tested distribution files to the original bot branch;
-fresh CI must then reproduce that committed bundle before auto-merge completes.
-Its key belongs only in Dependabot secrets, outside jobs that execute PR code.
+Captain Patch updates npm packages and workflow Actions. When a regular update
+changes either bundle, the runtime job tests both actions and uploads the four
+distribution files. The required check stays red until the branch contains
+the same output. A separate workflow on main checks the exact run attempt,
+PR and revisions before committing those files. It never executes PR code.
+Fresh CI must pass on the resulting commit before an automatic merge.
+
+Configure the `distribution-writer` environment for main only. Set
+`DISTRIBUTION_APP_CLIENT_ID` as a variable and `DISTRIBUTION_APP_PRIVATE_KEY`
+as an environment secret for a GitHub App installed only on this repository
+with Contents write and Pull requests read. Do not grant a bypass.
 Major updates require separate assessment. Keep Node types on the actual runtime
 line; TypeScript 7 remains excluded until ncc's embedded compiler integration
 supports it.
