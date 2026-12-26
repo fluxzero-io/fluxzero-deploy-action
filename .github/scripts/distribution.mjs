@@ -11,16 +11,24 @@ async function currentPull(github, context) {
         run.conclusion !== 'failure' || run.actor.login !== bot || run.head_branch !== branch ||
         run.head_repository?.id !== repository.id || run.pull_requests.length !== 1 ||
         expected.head.repo?.id !== repository.id || expected.base.repo?.id !== repository.id ||
-        expected.base.ref !== 'main' || expected.head.sha !== run.head_sha) return;
+        expected.head.ref !== branch || expected.base.ref !== 'main' || expected.head.sha !== run.head_sha) return;
     const {data: pr} = await github.rest.pulls.get({...context.repo, pull_number: expected.number});
-    if (pr.state === 'open' && !pr.draft && pr.user.login === bot &&
-        pr.head.repo?.id === repository.id && pr.head.ref === branch && pr.head.sha === run.head_sha &&
-        pr.base.ref === 'main' && pr.base.sha === expected.base.sha) return pr;
+    if (pr.state !== 'open' || pr.draft || pr.user.login !== bot ||
+        pr.head.repo?.id !== repository.id || pr.head.ref !== branch || pr.head.sha !== run.head_sha ||
+        pr.base.ref !== 'main' || pr.base.sha !== expected.base.sha) return;
+    const {data: main} = await github.rest.git.getRef({...context.repo, ref: 'heads/main'});
+    if (main.object.sha === pr.base.sha) return pr;
 }
 
 async function qualify(github, context) {
     const pr = await currentPull(github, context);
     if (!pr) return;
+    const commits = await github.paginate(github.rest.pulls.listCommits, {
+        ...context.repo, pull_number: pr.number, per_page: 100
+    });
+    if (!commits.length || commits.length !== pr.commits || commits.at(-1).sha !== pr.head.sha ||
+        !commits.every(commit => commit.author?.login === bot)) return;
+
     const run = context.payload.workflow_run;
     const {data} = await github.rest.actions.listJobsForWorkflowRunAttempt({
         ...context.repo, run_id: run.id, attempt_number: run.run_attempt, per_page: 100
