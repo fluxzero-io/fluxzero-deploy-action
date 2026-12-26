@@ -102,10 +102,14 @@ PR, commit authors and current tips of both branches before committing those
 files. It never executes PR code.
 Fresh CI must pass on the resulting commit before an automatic merge.
 
-Configure the `distribution-writer` environment for main only. Set
-`DISTRIBUTION_APP_CLIENT_ID` as a variable and `DISTRIBUTION_APP_PRIVATE_KEY`
-as an environment secret for a GitHub App installed only on this repository
-with Contents write and Pull requests read. Do not grant a bypass.
+The writer uses [GitHub App workload federation](https://docs.github.com/en/actions/how-tos/secure-your-work/security-harden-deployments/workload-federation-in-github-apps).
+Install a private organization App only on this repository with Contents write,
+Pull requests read and no ruleset bypass. Set the repository Actions variable
+`DISTRIBUTION_APP_CLIENT_ID` to its client ID. No private key is needed.
+Trust only `.github/workflows/commit-distribution.yml` in this repository on
+`main` for the `workflow_run` event. Anyone who can change the trusted
+workflow on main can use the App's permissions.
+
 Major updates require separate assessment. Keep Node types on the actual runtime
 line; TypeScript 7 remains excluded until ncc's embedded compiler integration
 supports it.
