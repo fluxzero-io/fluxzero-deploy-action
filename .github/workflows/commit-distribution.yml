@@ -9,6 +9,7 @@ on:
 permissions:
   actions: read
   contents: read
+  id-token: write
   pull-requests: read
 
 jobs:
@@ -19,7 +20,6 @@ jobs:
       github.event.workflow_run.actor.login == 'captain-patch[bot]' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    environment: distribution-writer
     timeout-minutes: 5
     steps:
       - name: Load only the writer from the trusted default branch
@@ -54,7 +54,6 @@ jobs:
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.DISTRIBUTION_APP_CLIENT_ID }}
-          private-key: ${{ secrets.DISTRIBUTION_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: read
 
