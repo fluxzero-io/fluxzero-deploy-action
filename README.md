@@ -98,7 +98,8 @@ Captain Patch updates npm packages and workflow Actions. When a regular update
 changes either bundle, the runtime job tests both actions and uploads the four
 distribution files. The required check stays red until the branch contains
 the same output. A separate workflow on main checks the exact run attempt,
-PR and revisions before committing those files. It never executes PR code.
+PR, commit authors and current tips of both branches before committing those
+files. It never executes PR code.
 Fresh CI must pass on the resulting commit before an automatic merge.
 
 Configure the `distribution-writer` environment for main only. Set

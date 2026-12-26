@@ -16,7 +16,9 @@ function example() {
         head_branch: head.ref, head_sha: head.sha, pull_requests: [{number: 12, head, base}]
     };
     const context = {payload: {repository, workflow_run: run}, repo: {owner: 'example', repo: 'action'}};
-    const pr = {state: 'open', draft: false, user: actor, head: {...head}, base: {...base}};
+    const main = {object: {sha: base.sha}};
+    const commits = [{sha: 'first', author: actor}, {sha: head.sha, author: actor}];
+    const pr = {number: 12, commits: commits.length, state: 'open', draft: false, user: actor, head: {...head}, base: {...base}};
     const jobs = ['verify (24)', 'verify (26)', 'Action runtime / contract',
         'Deploy Action required checks'].map(name => ({
         name, head_sha: head.sha, conclusion: name.startsWith('Deploy') ? 'failure' : 'success'
@@ -27,7 +29,15 @@ function example() {
     ];
     const writes = [];
     const github = {
+        paginate: async (_, request) => {
+            assert.equal(request.pull_number, 12);
+            return commits;
+        },
         rest: {
+            git: {getRef: async request => {
+                assert.equal(request.ref, 'heads/main');
+                return {data: main};
+            }},
             pulls: {get: async () => ({data: pr})},
             actions: {listJobsForWorkflowRunAttempt: async request => {
                 assert.equal(request.run_id, 501);
@@ -37,11 +47,11 @@ function example() {
         },
         graphql: async (_, {input}) => writes.push(input)
     };
-    return {github, context, pr, run, jobs, writes};
+    return {github, context, pr, run, jobs, writes, main, commits};
 }
 
 test('only the tested bundle is written to the exact dependency head', async t => {
-    const {github, context, pr, writes} = example();
+    const {github, context, pr, writes, main} = example();
     assert.equal(await qualify(github, context), 'deploy-action-distribution-2-base-tested');
     const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'distribution-'));
     t.after(() => fs.rm(dir, {recursive: true, force: true}));
@@ -64,11 +74,16 @@ test('only the tested bundle is written to the exact dependency head', async t =
     pr.head.sha = 'tested';
     pr.base.sha = 'new-base';
     await assert.rejects(commit(github, context, dir), /changed/);
+    pr.base.sha = 'base';
+    main.object.sha = 'advanced';
+    await assert.rejects(commit(github, context, dir), /changed/);
     assert.equal(writes.length, 1);
 });
 
 test('rejects untrusted, incomplete or stale runs before authorizing a write', async () => {
     for (const change of [
+        x => x.main.object.sha = 'advanced', x => x.commits[0].author = {login: 'someone'},
+        x => x.commits[0].author = null, x => x.commits.shift(), x => x.commits[1].sha = 'later',
         x => x.pr.draft = true, x => x.pr.state = 'closed',
         x => x.pr.user = {login: 'someone'}, x => x.run.head_repository = {id: 7},
         x => x.run.head_sha = 'other', x => x.run.pull_requests = [],

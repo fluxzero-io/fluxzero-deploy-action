@@ -36,6 +36,7 @@ jobs:
         env:
           REQUIRE_COMMITTED_DIST: ${{ inputs.check-dist || github.event_name == 'workflow_dispatch' }}
         run: |
+          git ls-files --error-unmatch dist/{index.js,licenses.txt} release-marketplace/dist/{index.js,licenses.txt}
           if git diff --quiet --exit-code -- dist release-marketplace/dist; then
             echo 'clean=true' >> "$GITHUB_OUTPUT"
           else
